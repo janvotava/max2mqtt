@@ -23,6 +23,9 @@ pub struct Config {
     pub duty_cycle_limit: bool,
     pub timezone: TimeZone,
     pub heating: HeatingConfig,
+    /// Heating is suspended: the burner stays off whatever the valves ask for. Stored, so a
+    /// restart does not start heating again.
+    pub suspended: bool,
     pub devices: Vec<DeviceConfig>,
     /// Set once devices record what they have not confirmed ([`DeviceConfig::pending`]).
     /// A config from before that has everything resent once.
@@ -43,6 +46,7 @@ impl Default for Config {
             duty_cycle_limit: true,
             timezone: TimeZone::default(),
             heating: HeatingConfig::default(),
+            suspended: false,
             devices: Vec::new(),
             tracking: false,
         }

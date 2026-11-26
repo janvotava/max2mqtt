@@ -37,7 +37,8 @@ The serial console prints the device password at every boot (lost it, or want a 
    the radio address, time zone and frequency correction (measured from the thermostats' packets); a live log;
    firmware updates (`fw-image` builds the file to upload).
 3. **Home Assistant.** With an MQTT broker set and discovery on (the default), every device with a room shows up
-   as a thermostat, window sensor and so on, with the bridge's furnace and pairing switch.
+   as a thermostat, window sensor and so on, with the bridge's furnace, a pairing switch and a switch that
+   suspends heating (the burner stays off, for when nobody is home).
 
 Optional build-time defaults for the first boot (Wi-Fi, MQTT, password) can go in
 `esp/secrets.toml`, see `secrets.example.toml`.

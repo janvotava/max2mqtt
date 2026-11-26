@@ -24,6 +24,14 @@
 		<div class="card banner"><strong>{m.pairing_on_banner()}</strong> {m.pairing_on_hint()} <a href="#/settings">{m.nav_settings()}</a></div>
 	{/if}
 
+	{#if s.bridge.suspended}
+		<div class="card banner">
+			<strong>{m.suspended_banner()}</strong>
+			{m.suspended_banner_hint()}
+			<a href="#/settings">{m.nav_settings()}</a>.
+		</div>
+	{/if}
+
 	<div class="grid">
 		<div class="card">
 			<h2>{m.furnace()}</h2>

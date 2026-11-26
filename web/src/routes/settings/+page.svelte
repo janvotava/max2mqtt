@@ -277,6 +277,12 @@
 			<label>{m.min_off()} <input type="number" min="0" max="30" step="0.5" bind:value={heating.min_off_minutes} /></label>
 			<label>{m.stale()} <input type="number" min="3" max="120" step="1" bind:value={heating.stale_minutes} /></label>
 		</div>
+		{#if bridge}
+			<label class="check">
+				<input type="checkbox" checked={bridge.suspended} onchange={(e) => live('heating', { suspended: e.currentTarget.checked }, m.saved())} />
+				{m.suspend_switch()}
+			</label>
+		{/if}
 		{@render note('heating')}
 		<button disabled={busy !== '' || !heatingChanged}>{m.save()}</button>
 	</form>

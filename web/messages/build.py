@@ -51,6 +51,11 @@ M = {
     "set_up_wifi": ("Set up Wi-Fi", "Nastavit Wi-Fi"),
     "pairing_on_banner": ("Pairing is on.", "Párování je zapnuté."),
     "pairing_on_hint": ("New devices show up below.", "Nová zařízení se objeví níže."),
+    "suspended_banner": ("Heating is suspended.", "Topení je pozastavené."),
+    "suspended_banner_hint": (
+        "The furnace stays off until it is resumed in Home Assistant or in",
+        "Kotel zůstane vypnutý, dokud topení neobnovíte v Home Assistantu nebo v",
+    ),
     "furnace": ("Furnace", "Kotel"),
     "on": ("On", "Zapnuto"),
     "off_cap": ("Off", "Vypnuto"),
@@ -247,8 +252,8 @@ M = {
     "announce_ha": ("Announce devices to Home Assistant", "Ohlásit zařízení do Home Assistantu"),
     "discovery_prefix": ("Discovery prefix", "Prefix discovery"),
     "ha_hint": (
-        "Devices with a room appear as thermostats, window sensors and so on; the bridge adds the furnace and a pairing switch.",
-        "Zařízení s místností se objeví jako termostaty, okenní senzory atd.; brána přidá kotel a vypínač párování.",
+        "Devices with a room appear as thermostats, window sensors and so on; the bridge adds the furnace, a switch that suspends heating and a pairing switch.",
+        "Zařízení s místností se objeví jako termostaty, okenní senzory atd.; brána přidá kotel, vypínač pozastavení topení a vypínač párování.",
     ),
     "pairing_on_for": ("Pairing is on", "Párování je zapnuté"),
     "pairing_for_left": ("for another {left}.", "ještě {left}."),
@@ -282,6 +287,10 @@ M = {
     "min_on": ("Minimum on (minutes)", "Minimálně zapnuto (minuty)"),
     "min_off": ("Minimum off (minutes)", "Minimálně vypnuto (minuty)"),
     "stale": ("Ignore valves silent for (minutes)", "Ignorovat ventily mlčící déle než (minuty)"),
+    "suspend_switch": (
+        "Suspend heating: the furnace stays off, the thermostats keep their settings. Home Assistant has the same switch.",
+        "Pozastavit topení: kotel zůstane vypnutý, termostaty si nechají své nastavení. Stejný vypínač má Home Assistant.",
+    ),
     "local_time": ("Local time here:", "Místní čas tady:"),
     "not_synced_yet": ("not synced yet", "zatím nesynchronizováno"),
     "time_hint": (

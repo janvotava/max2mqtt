@@ -30,6 +30,8 @@ export interface Status {
 		pairing_enabled: boolean;
 		pairing_seconds_left?: number;
 		autocreate: boolean;
+		/** The burner stays off whatever the valves ask for. */
+		suspended: boolean;
 		furnace_running: boolean;
 		heat_demand: number;
 		tx_queue: number;

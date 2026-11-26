@@ -10,7 +10,7 @@
 //! - `max` (retained): bridge state; the will message sets it to offline.
 //! - `max/<name>` (retained): state of one device.
 //! - `max/<name>/set`: `temperature`, `mode`, `until`, see [`Bridge::handle_mqtt`].
-//! - `max/set`: `{"pair": true}` or `false`.
+//! - `max/set`: `{"pair": true}` or `false`, `{"suspended": true}` or `false`.
 //! - `max/reset`: restart.
 //! - `max/init` (published): the radio was re-initialised after 5 minutes without traffic.
 //! - `homeassistant/device/max2mqtt_<address>/config` (retained, optional): Home Assistant
@@ -651,7 +651,7 @@ impl Bridge {
     /// - `max/<name>/set`: `temperature` (number, `"eco"`, `"comfort"`, `"on"`, `"off"`; alias
     ///   `desired_temperature`), `mode` (`auto`/`manual`/`temporary`/`boost`), and `until`
     ///   (`"YYYY-MM-DD HH:MM"`, for temporary).
-    /// - `max/set`: `pair`.
+    /// - `max/set`: `pair`, and `suspended` (the burner stays off until it is false again).
     /// - `max/reset`: restart. Retained messages are ignored, so a stray one cannot put the
     ///   bridge into a reboot loop.
     ///
@@ -682,7 +682,7 @@ impl Bridge {
                 };
                 match rest {
                     "set" => {
-                        let control = only(topic, &value, &["pair"]);
+                        let control = only(topic, &value, &["pair", "suspended"]);
                         self.set_bridge(&control, ctx, &mut out);
                     }
                     _ => match rest.strip_suffix("/set").map(|name| (name, self.find_by_name(name))) {
@@ -754,6 +754,13 @@ impl Bridge {
                 log::info!("Pairing off");
                 self.pairing_until = None;
             }
+        }
+        if let Some(s) = obj.get("suspended").and_then(Value::as_bool)
+            && s != self.settings.suspended
+        {
+            log::info!("Heating {}", if s { "suspended" } else { "resumed" });
+            self.settings.suspended = s;
+            self.mark_dirty(ctx.now);
         }
         if let Some(a) = obj.get("autocreate").and_then(Value::as_bool) {
             self.settings.autocreate = a;
@@ -1735,7 +1742,13 @@ impl Bridge {
     /// Only devices with a room count. With autocreate on, the old firmware let any
     /// neighbour's radiator valve in manual mode switch our burner on. A valve during its
     /// weekly descaling (decalc) hour is ignored: it opens fully then, whatever the room needs.
+    ///
+    /// While heating is suspended there is none, a boost included: the thermostats keep their
+    /// setpoints and programs, and nothing is sent to them.
     pub fn demand(&self, ctx: Ctx) -> Demand {
+        if self.settings.suspended {
+            return Demand::default();
+        }
         let now = ctx.now;
         let h = &self.settings.heating;
         let stale = h.stale_minutes as Millis * MINUTE;
@@ -1784,6 +1797,7 @@ impl Bridge {
             address: self.settings.address,
             pairing_enabled: self.pairing_until.is_some(),
             autocreate: self.settings.autocreate,
+            suspended: self.settings.suspended,
             furnace_running: self.burner.on,
             heat_demand: round1(self.demand.output),
             tx_queue: self.tx.active(),
@@ -2066,6 +2080,7 @@ pub struct BridgeState<'a> {
     address: Address,
     pairing_enabled: bool,
     autocreate: bool,
+    suspended: bool,
     furnace_running: bool,
     heat_demand: f64,
     tx_queue: usize,
@@ -2717,6 +2732,52 @@ mod tests {
         b.handle_radio(&rx(WT, ME, 2, command::WALL_THERMOSTAT_STATE, vec![0x03, 0, 42, 0, 0, 0, 215]), ctx(1_000));
         assert!(b.demand(ctx(1_000)).boost);
         assert!(!b.demand(ctx(29 * MINUTE)).boost);
+    }
+
+    #[test]
+    fn suspended_keeps_the_burner_off() {
+        let mut b = bridge();
+        living_room(&mut b, 0);
+        b.tick(ctx(1_000));
+        assert!(b.burner_on());
+        // Home Assistant's switch: the valve stays open, the demand is gone.
+        let out = mqtt(&mut b, "max/set", json!({"suspended": true}), 2_000);
+        assert_eq!(publishes(&out, "max")[0]["suspended"], true);
+        assert_eq!(b.demand(ctx(2_000)), Demand::default());
+        let out = b.tick(ctx(3_000));
+        assert!(b.burner_on(), "held on by the minimum on time");
+        assert_eq!(publishes(&out, "max")[0]["heat_demand"], 0.0);
+        let out = b.tick(ctx(4 * MINUTE));
+        assert!(!b.burner_on());
+        assert_eq!(publishes(&out, "max")[0]["furnace_running"], false);
+        // Not for a boost either.
+        b.handle_radio(
+            &rx(WT, ME, 2, command::WALL_THERMOSTAT_STATE, vec![0x03, 0, 42, 0, 0, 0, 190]),
+            ctx(5 * MINUTE),
+        );
+        assert_eq!(b.demand(ctx(5 * MINUTE)), Demand::default());
+        // Switched off again: the valve counts as before.
+        b.handle_radio(&rx(HT, ME, 2, command::THERMOSTAT_STATE, vec![0x01, 100, 42, 0, 200]), ctx(9 * MINUTE));
+        mqtt(&mut b, "max/set", json!({"suspended": false}), 9 * MINUTE);
+        assert_eq!(b.demand(ctx(9 * MINUTE)).output, 100.0);
+        b.tick(ctx(10 * MINUTE));
+        assert!(b.burner_on());
+    }
+
+    #[test]
+    fn suspended_survives_a_restart() {
+        let mut b = bridge();
+        assert!(!b.config().suspended);
+        web(&mut b, "max/set", json!({"suspended": true}), 0);
+        assert!(b.tick(ctx(SAVE_DELAY)).contains(&Effect::SaveConfig));
+        // Saying it again writes nothing.
+        mqtt(&mut b, "max/set", json!({"suspended": true}), SAVE_DELAY + 1_000);
+        assert!(!b.tick(ctx(2 * SAVE_DELAY + 1_000)).contains(&Effect::SaveConfig));
+        let mut b2 = Bridge::new(Config::from_json(&b.config_json()).unwrap(), Topics::default(), 0);
+        living_room(&mut b2, 0);
+        b2.tick(ctx(1_000));
+        assert!(!b2.burner_on());
+        assert_eq!(serde_json::to_value(b2.status(ctx(1_000))).unwrap()["bridge"]["suspended"], true);
     }
 
     #[test]

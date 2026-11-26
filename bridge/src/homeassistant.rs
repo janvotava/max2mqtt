@@ -271,7 +271,7 @@ impl Discovery<'_> {
         serde_json::to_string(&p).unwrap_or_default()
     }
 
-    /// The bridge itself: burner relay, heat demand, pairing switch, restart button.
+    /// The bridge itself: burner relay, heat demand, suspend and pairing switches, restart button.
     pub fn bridge(&self) -> (String, String) {
         let uid = id(self.bridge);
         let entity =
@@ -293,6 +293,19 @@ impl Discovery<'_> {
                 ic: Some("mdi:fire"),
                 val_tpl: Some(field("heat_demand")),
                 ..entity("heat_demand", "sensor", "Heat demand")
+            })),
+        );
+        cmps.insert(
+            "suspended",
+            Component::Entity(Box::new(Entity {
+                ic: Some("mdi:radiator-off"),
+                val_tpl: Some(on_off("suspended")),
+                stat_on: Some("ON"),
+                stat_off: Some("OFF"),
+                cmd_t: Some(format!("{}/set", self.prefix)),
+                pl_on: Some("{\"suspended\": true}"),
+                pl_off: Some("{\"suspended\": false}"),
+                ..entity("suspended", "switch", "Suspended")
             })),
         );
         cmps.insert(
@@ -475,6 +488,8 @@ mod tests {
         assert!(!payload.contains('~'), "{payload}");
         let v: Value = serde_json::from_str(&payload).unwrap();
         assert_eq!(v["cmps"]["pairing"]["cmd_t"], "max/set");
+        assert_eq!(v["cmps"]["suspended"]["p"], "switch");
+        assert_eq!(v["cmps"]["suspended"]["pl_on"], "{\"suspended\": true}");
         assert_eq!(v["cmps"]["restart"]["cmd_t"], "max/reset");
     }
 }

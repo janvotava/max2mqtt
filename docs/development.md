@@ -122,10 +122,10 @@ The prefix (`max` by default) is configurable, so a second board can run next to
 
 | Topic | |
 |---|---|
-| `max` (retained) | bridge state: `furnace_running`, `heat_demand` (%), `pairing_enabled`, `availability` (the will sets it to offline) |
+| `max` (retained) | bridge state: `furnace_running`, `heat_demand` (%), `suspended`, `pairing_enabled`, `availability` (the will sets it to offline) |
 | `max/<name>` (retained) | one device: temperatures, `mode`, `valve_position`, `heating`, battery, `rf_error`, `rssi` |
 | `max/<name>/set` | `temperature` (°C, or `"eco"`, `"comfort"`, `"on"`, `"off"`), `mode` (`auto`, `manual`, `boost`, `temporary` with `"until":"YYYY-MM-DD HH:MM"`) |
-| `max/set` | `{"pair": true}` or `false` |
+| `max/set` | `{"pair": true}` or `false`; `{"suspended": true}` or `false` |
 | `max/reset` | restart (retained messages are ignored) |
 | `max/init` | published when the radio was re-initialised after 5 minutes without traffic |
 
@@ -137,7 +137,7 @@ retained `homeassistant/device/max2mqtt_<address>/config` per device with a room
 Thermostats are `climate` entities (modes `auto` = week program, `heat` = manual at the comfort temperature,
 `off` = 4.5 °C; presets `boost`, `eco`, `comfort`; action heating/idle from `heating`) with temperature, battery
 and signal sensors, and a valve sensor on radiator thermostats. Window sensors are `binary_sensor`s. The bridge
-has the furnace, heat demand, a pairing switch and a restart button. Removing a device's room removes it from
+has the furnace, heat demand, a switch that suspends heating, a pairing switch and a restart button. Removing a device's room removes it from
 Home Assistant. Everything is announced again when Home Assistant publishes `online` on
 `homeassistant/status`. See `bridge/src/homeassistant.rs`.
 
@@ -156,6 +156,10 @@ Home Assistant. Everything is announced again when Home Assistant publishes `onl
   reading older than 10 minutes counts as closed. A valve does not always report by itself, so one silent for
   8 minutes is sent the time, and its acknowledgement carries its state (asked again every 30 minutes if it does
   not answer).
+- **Suspending switches the burner off, not the thermostats.** With `suspended` on (Home Assistant's switch, or
+  Settings) no valve calls for heat, a boost included, for as long as it is on: there is no frost protection.
+  Nothing is sent to the thermostats: they keep their setpoints and programs, their valves open as the house
+  cools, and heating resumes as soon as `suspended` is off. It is stored, so a restart does not resume heating.
 - **Week programs per room.** Saving a program sends it to every thermostat in the room (each runs its own
   program; links do not pass on switch points). A thermostat joining a room takes over the room's program.
 - **Settings are tracked until confirmed.** Every setting a device has not acknowledged is kept (in flash) and
